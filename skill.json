@@ -1,0 +1,16 @@
+{
+  "name": "pdf_reader",
+  "description": "This skill reads and parses the content of PDF files.",
+  "trigger_conditions": [
+    "User wants to parse a PDF.",
+    "User uploads a file with .pdf extension."
+  ],
+  "entry_file": "pdf_reader.py",
+  "entry_point": "read_pdf",
+  "input_format": {
+    "file_path": "The path to the PDF file to be read."
+  },
+  "output_format": {
+    "text_content": "The parsed text content of the PDF file or an error message."
+  }
+}

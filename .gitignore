@@ -1,0 +1,22 @@
+# Ignore Python cache files
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environment
+env/
+uv/
+
+# Ignore debug images
+debug_page_*.png
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Ignore output files
+*.log
+*.out
+
+# Other temporary files
+*.tmp
