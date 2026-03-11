@@ -9,7 +9,9 @@ import os
 import io
 import json
 import argparse
+import tempfile
 import pdfplumber
+import pypdfium2
 
 # 强制UTF-8输出，避免Windows终端GBK编码错误
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
@@ -65,15 +67,55 @@ def extract_metadata(pdf):
     return {k: str(v) for k, v in meta.items() if v}
 
 
-def read_pdf(file_path, page_range=None, extract_tables=True, output_format="markdown"):
+def render_pages_as_images(file_path, page_numbers, image_dir, scale=2):
     """
-    解析PDF文件，提取文字和表格内容。
+    将PDF页面渲染为PNG图片，用于课件中图表/公式等视觉内容的识别。
+    
+    Args:
+        file_path: PDF文件路径
+        page_numbers: 要渲染的页码列表 (1-based)
+        image_dir: 图片保存目录
+        scale: 渲染缩放倍数，默认2（即144 DPI）
+    
+    Returns:
+        dict: {页码: 图片文件路径}
+    """
+    os.makedirs(image_dir, exist_ok=True)
+    image_paths = {}
+    
+    pdf_doc = pypdfium2.PdfDocument(file_path)
+    try:
+        for page_num in page_numbers:
+            idx = page_num - 1
+            if idx < 0 or idx >= len(pdf_doc):
+                continue
+            page = pdf_doc[idx]
+            bitmap = page.render(scale=scale)
+            pil_image = bitmap.to_pil()
+            
+            basename = os.path.splitext(os.path.basename(file_path))[0]
+            img_filename = f"{basename}_page_{page_num}.png"
+            img_path = os.path.join(image_dir, img_filename)
+            pil_image.save(img_path, "PNG")
+            image_paths[page_num] = img_path
+    finally:
+        pdf_doc.close()
+    
+    return image_paths
+
+
+def read_pdf(file_path, page_range=None, extract_tables=True, output_format="markdown",
+             extract_images=False, image_dir=None):
+    """
+    解析PDF文件，提取文字、表格内容，可选渲染页面为图片。
     
     Args:
         file_path: PDF文件路径
         page_range: 页码范围，如 "1-5" 或 "1,3,5" 或 None(全部)
         extract_tables: 是否提取表格
         output_format: 输出格式 "markdown" 或 "json"
+        extract_images: 是否将页面渲染为图片（用于识别图表/公式）
+        image_dir: 图片保存目录，默认为PDF同目录下的 pdf_images/ 子文件夹
     
     Returns:
         解析后的文档内容字符串
@@ -91,6 +133,13 @@ def read_pdf(file_path, page_range=None, extract_tables=True, output_format="mar
             
             # 解析页码范围
             pages_to_process = _parse_page_range(page_range, total_pages)
+            
+            # 渲染页面为图片
+            image_paths = {}
+            if extract_images:
+                if not image_dir:
+                    image_dir = os.path.join(os.path.dirname(os.path.abspath(file_path)), "pdf_images")
+                image_paths = render_pages_as_images(file_path, pages_to_process, image_dir)
             
             results = {
                 "file": os.path.basename(file_path),
@@ -113,7 +162,13 @@ def read_pdf(file_path, page_range=None, extract_tables=True, output_format="mar
                 if extract_tables:
                     page_data["tables"] = extract_page_tables(page)
                 
+                if page_num in image_paths:
+                    page_data["image"] = image_paths[page_num]
+                
                 results["pages"].append(page_data)
+            
+            if extract_images and image_paths:
+                results["image_dir"] = image_dir
             
             if output_format == "json":
                 return json.dumps(results, ensure_ascii=False, indent=2)
@@ -174,6 +229,10 @@ def _format_as_markdown(results):
                 lines.append(table)
                 lines.append("")
         
+        if 'image' in page_data:
+            lines.append(f"**页面图片:** {page_data['image']}")
+            lines.append("")
+        
         lines.append("---")
         lines.append("")
     
@@ -213,7 +272,7 @@ def read_pdf_pages_summary(file_path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="PDF解析器 - 提取文字和表格内容")
+    parser = argparse.ArgumentParser(description="PDF解析器 - 提取文字、表格和图片内容")
     parser.add_argument("file", help="PDF文件路径")
     parser.add_argument("--pages", "-p", default=None,
                         help="页码范围，如 '1-5' 或 '1,3,5'，默认全部")
@@ -223,13 +282,18 @@ def main():
                         default="markdown", help="输出格式 (默认: markdown)")
     parser.add_argument("--summary", "-s", action="store_true",
                         help="仅输出文档结构概览")
+    parser.add_argument("--extract-images", "-i", action="store_true",
+                        help="将页面渲染为PNG图片（用于识别图表、公式等视觉内容）")
+    parser.add_argument("--image-dir", default=None,
+                        help="图片保存目录（默认: PDF同目录下的 pdf_images/）")
     
     args = parser.parse_args()
     
     if args.summary:
         print(read_pdf_pages_summary(args.file))
     else:
-        print(read_pdf(args.file, args.pages, not args.no_tables, args.format))
+        print(read_pdf(args.file, args.pages, not args.no_tables, args.format,
+                       args.extract_images, args.image_dir))
 
 
 if __name__ == "__main__":
