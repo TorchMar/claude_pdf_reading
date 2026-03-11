@@ -49,6 +49,21 @@ description: "解析PDF文件（课件、论文、教材等），提取文字和
 & "E:\Codes of Py\Codes of Py 3.13\claude_pdf_reading\uv\Scripts\python.exe" "E:\Codes of Py\Codes of Py 3.13\claude_pdf_reading\pdf_reader.py" "<PDF文件路径>" --no-tables
 ```
 
+**提取页面图片（用于识别课件中的图表、公式、示意图）：**
+```powershell
+& "E:\Codes of Py\Codes of Py 3.13\claude_pdf_reading\uv\Scripts\python.exe" "E:\Codes of Py\Codes of Py 3.13\claude_pdf_reading\pdf_reader.py" "<PDF文件路径>" --extract-images
+```
+
+**提取图片并指定保存目录：**
+```powershell
+& "E:\Codes of Py\Codes of Py 3.13\claude_pdf_reading\uv\Scripts\python.exe" "E:\Codes of Py\Codes of Py 3.13\claude_pdf_reading\pdf_reader.py" "<PDF文件路径>" --extract-images --image-dir "<图片保存目录>"
+```
+
+**组合使用（分页+图片）：**
+```powershell
+& "E:\Codes of Py\Codes of Py 3.13\claude_pdf_reading\uv\Scripts\python.exe" "E:\Codes of Py\Codes of Py 3.13\claude_pdf_reading\pdf_reader.py" "<PDF文件路径>" --pages "1-5" --extract-images
+```
+
 ### 参数说明
 
 | 参数 | 说明 |
@@ -58,6 +73,8 @@ description: "解析PDF文件（课件、论文、教材等），提取文字和
 | `--no-tables` | 跳过表格提取 |
 | `--format`, `-f` | 输出格式：`markdown`（默认）或 `json` |
 | `--summary`, `-s` | 仅输出文档结构概览（每页字数、是否有表格） |
+| `--extract-images`, `-i` | 将页面渲染为 PNG 图片，用于识别图表、公式等视觉内容 |
+| `--image-dir` | 图片保存目录（默认：PDF同目录下的 `pdf_images/`） |
 
 ## 推荐工作流程
 
@@ -67,7 +84,7 @@ description: "解析PDF文件（课件、论文、教材等），提取文字和
 3. 逐段理解、总结、回答问题
 
 ### 对于课件/幻灯片：
-1. 直接完整解析（课件通常不太长）
+1. 加 `--extract-images` 渲染页面图片，图表/公式都能看到
 2. 解析后按页整理知识点
 3. 可以让我基于内容生成复习提纲、练习题
 
@@ -82,10 +99,12 @@ description: "解析PDF文件（课件、论文、教材等），提取文字和
 - 文件名、总页数、元数据（标题、作者等）
 - 每页的文字内容（保留段落结构）
 - 表格内容（转换为 Markdown 表格）
+- 页面图片路径（使用 `--extract-images` 时）
 
 ## 注意事项
 
 - 支持中英文及混合语言 PDF
-- 纯图片扫描件（无嵌入文字）无法提取内容，会显示 `[此页无可提取的文字内容]`
+- 纯图片扫描件无法提取文字，但可以用 `--extract-images` 渲染为图片后用视觉能力查看
 - PDF 文件路径中如有空格，需要用引号包裹
 - 对于特别大的 PDF，建议分批处理避免输出过长
+- 图片默认保存在 PDF 同目录下的 `pdf_images/` 文件夹
